@@ -9,72 +9,73 @@ services:
   # Service Backend (Spring Boot)
   # ------------------------
   emp_backend:
-    image:     # Image Docker du backend (doit être buildée avant: docker build -t emp_backend:latest emp_backend/.)
-    container_name:   # Nom du conteneur pour le backend
+    image:     emp_backend:latest 
+    container_name:   emp_backend
     ports:
       - "8090:8050"                   # Expose le port 8050 interne (Spring Boot) sur le port 8090 de la machine hôte
                                       # => L’API sera accessible via http://localhost:8090
     restart: always                   # Relance auto en cas de crash
     depends_on:
-      -                          # Démarre après la base MySQL
+      - db                          # Démarre après la base MySQL
     environment:
       # Chaîne de connexion MySQL (hôte = nom du service "db" sur le réseau Docker)
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/emp_db?createDatabaseIfNotExist=true
-      SPRING_DATASOURCE_USERNAME: 
-      SPRING_DATASOURCE_PASSWORD: 
+      SPRING_DATASOURCE_USERNAME: fares
+      SPRING_DATASOURCE_PASSWORD: fares
     networks:
-      -                        # Place le backend sur le réseau applicatif
+      - emp_net
+      - emp_db                  # Place le backend sur le réseau applicatif
 
   # ------------------------
   # Service Frontend (Angular packagé dans Nginx)
   # ------------------------
   emp_frontend:
-    image:                         # Image Docker du frontend (doit être buildée avant: docker build -t emp_frontend:latest emp_frontend/.)
-    container_name:                # Nom du conteneur pour le frontend
+    image: emp_frontend:latest              
+    container_name: emp_frontend
     ports:
-      - ":80"                      # Expose Nginx (port 80 interne) sur 8070 de la machine hôte
+      - "8070:80"                      # Expose Nginx (port 80 interne) sur 8070 de la machine hôte
                                       # => L’app sera accessible via http://localhost:8070
     restart: always
     depends_on:
-      -                # Démarre après le backend (utile si l’app appelle l’API au démarrage)
+      - emp_backend            # Démarre après le backend (utile si l’app appelle l’API au démarrage)
     networks:
-      - 
+      - emp_net 
 
   # ------------------------
   # Service Base de Données (MySQL)
   # ------------------------
   db:
-    image: mysql:latest               # Image officielle MySQL
+    image: mysql:8.0
     container_name: emp_mysql_cont
     volumes:
       - emp_data:/var/lib/mysql       # Volume persistant pour les données MySQL
     restart: always
     environment:
       MYSQL_DATABASE: emp_db          # Base créée au démarrage si absente
-      MYSQL_USER:                # Utilisateur applicatif
-      MYSQL_PASSWORD:            # Mot de passe utilisateur applicatif
-      MYSQL_ROOT_PASSWORD:       # Mot de passe root MySQL
+      MYSQL_USER:   fares             # Utilisateur applicatif
+      MYSQL_PASSWORD:   fares         # Mot de passe utilisateur applicatif
+      MYSQL_ROOT_PASSWORD:   fares    # Mot de passe root MySQL
     networks:
-      - 
+      - emp_db
 
   # ------------------------
   # Service phpMyAdmin (UI Web pour MySQL)
   # ------------------------
   phpmyadmin:
-    image: phpmyadmin                 # Image officielle phpMyAdmin
-    container_name: 
+    image: phpmyadmin/phpmyadmin                 # Image officielle phpMyAdmin
+    container_name: emp_phpmyadmin
     restart: always
     depends_on:
-      - 
+      - db
     ports:
-      - ":80"                     # UI phpMyAdmin: http://localhost:8071
+      - "8071:80"                     # UI phpMyAdmin: http://localhost:8071
     environment:
-      - PMA_ARBITRARY=1               # Autorise la saisie manuelle de l'hôte MySQL (pratique, mais moins restrictif)
+      # Autorise la saisie manuelle de l'hôte MySQL (pratique, mais moins restrictif)
       # Recommandé pour forcer un serveur précis :
-      # - PMA_HOST=db                  # Se connecter directement au service MySQL "db"
-      # - PMA_PORT=3306
+      - PMA_HOST=db                  # Se connecter directement au service MySQL "db"
+      - PMA_PORT=3306
     networks:
-      - 
+      - emp_db
 
 # ------------------------
 # Volumes (persistance des données)
@@ -86,4 +87,7 @@ volumes:
 # Réseaux (isolation et DNS interne)
 # ------------------------
 networks:
-  :                            # Réseau bridge dédié ; les services se résolvent par leur nom (emp_backend, db, etc.)
+  emp_net:
+    driver: bridge
+  emp_db:
+    driver: bridge                           # Réseau bridge dédié ; les services se résolvent par leur nom (emp_backend, db, etc.)
