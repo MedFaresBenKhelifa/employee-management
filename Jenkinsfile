@@ -1,7 +1,9 @@
 
 pipeline {
     agent any
-
+    triggers {
+      githubPush()
+    }
     environment {
         BACKEND_IMAGE = "emp_backend"
         FRONTEND_IMAGE = "emp_frontend"
